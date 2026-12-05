@@ -1,0 +1,19 @@
+*.pdf
+*.aux
+*.log
+*.out
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+
+# Third-party listing text; never commit
+applications/*/job-description*.md
+
+# Generated locally
+applications/tracker.html
+applications/apply-queue.html
+applications/_site/
+.wrangler/
+
+# Per-machine Claude Code settings
+.claude/settings.local.json

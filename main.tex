@@ -1,0 +1,70 @@
+\documentclass[10.5pt]{article}
+
+\usepackage[letterpaper, margin=0.55in]{geometry}
+\usepackage{mathptmx}
+\usepackage{microtype}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{hyperref}
+\usepackage[T1]{fontenc}
+
+\hypersetup{colorlinks=true, urlcolor=black, linkcolor=black}
+\pagestyle{empty}
+
+% Section formatting: bold caps with a rule underneath
+\titleformat{\section}{\bfseries\large}{}{0em}{}[\vspace{2pt}\hrule\vspace{1pt}]
+\titlespacing{\section}{0pt}{7pt}{1pt}
+
+\setlist[itemize]{leftmargin=16pt, topsep=0pt, itemsep=0.3pt, parsep=0pt}
+
+\newcommand{\heading}[2]{%
+  \noindent\textbf{#1} \hfill #2\par
+}
+\newcommand{\subheading}[2]{%
+  \noindent #1 \hfill \textit{#2}\par
+}
+
+\setlength{\parindent}{0pt}
+
+\begin{document}
+
+% ---------- HEADER ----------
+\begin{center}
+  {\LARGE \textbf{YOUR NAME}}\\[2pt]
+  555-555-5555 $\vert$ you@example.com $\vert$ www.example.com $\vert$ github.com/your-handle $\vert$ linkedin.com/in/your-handle
+\end{center}
+\vspace{-6pt}
+
+% ---------- EDUCATION ----------
+\section{Education}
+\heading{Your University, City, ST \textbar\ B.S. Your Major}{Expected May 20XX}
+GPA or honors line (optional)
+
+% ---------- PROFESSIONAL EXPERIENCE ----------
+\section{Professional Experience}
+
+\subheading{\textbf{Job Title}, Company Name}{Month 20XX -- Present}
+\begin{itemize}
+  \item Strong verb, what you did, how, and the measurable result.
+  \item Second bullet: scope, tools used, and outcome.
+\end{itemize}
+
+% ---------- PROJECTS ----------
+\section{Projects}
+
+\subheading{\textbf{Project Name}, one-line description}{20XX -- Present}
+\begin{itemize}
+  \item What you built, the stack, and a concrete number or result.
+\end{itemize}
+
+% ---------- SKILLS ----------
+\section{Skills}
+\textbf{Category One:} Skill, Skill, Skill\\
+\textbf{Programming:} Language, Language\\
+\textbf{Languages:} Language (level)
+
+% ---------- LEADERSHIP & ACTIVITIES ----------
+\section{Leadership \& Activities}
+\textbf{Role}, Organization \textit{(20XX -- 20XX)}: one line on what you did.
+
+\end{document}

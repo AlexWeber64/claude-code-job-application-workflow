@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__handshake__search_jobs",
+      "mcp__handshake__get_job_details",
+      "mcp__handshake__get_job_search_filters"
+    ],
+    "deny": [
+      "mcp__handshake__get_student_profile",
+      "mcp__handshake__close_session"
+    ]
+  }
+}

@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Application Tracker</title>
+<style>
+  :root {
+    --bg: #070912;
+    --panel: rgba(18, 22, 40, 0.62);
+    --panel-border: rgba(150, 170, 255, 0.16);
+    --text: #e9ecff;
+    --muted: #8f97bd;
+    --accent: #7c8cff;
+    --applied: #34d399;
+    --drafted: #fbbf24;
+    --skipped: #94a3b8;
+    --inactive: #f472b6;
+    --late: #fb7185;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    background: radial-gradient(1200px 700px at 80% -10%, #1a1f4a 0%, transparent 60%),
+                radial-gradient(900px 600px at -10% 110%, #2a0f3c 0%, transparent 55%),
+                var(--bg);
+    color: var(--text);
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  #bg { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+  main { position: relative; z-index: 1; max-width: 1180px; margin: 0 auto; padding: 48px 20px 80px; }
+
+  header h1 {
+    margin: 0; font-size: clamp(2rem, 5vw, 3.4rem); letter-spacing: -0.02em; font-weight: 800;
+    background: linear-gradient(90deg, #fff, var(--accent) 60%, #f0abfc);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  header p { margin: 8px 0 0; color: var(--muted); }
+
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; margin: 32px 0 22px; }
+  .stat {
+    background: var(--panel); border: 1px solid var(--panel-border); border-radius: 16px;
+    padding: 18px 20px; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    position: relative; overflow: hidden;
+  }
+  .stat::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px;
+    background: var(--c, var(--accent)); opacity: .9;
+  }
+  .stat .n { font-size: 2.3rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+  .stat .l { margin-top: 6px; color: var(--muted); font-size: .85rem; text-transform: uppercase; letter-spacing: .08em; }
+
+  .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 22px; }
+  .chip {
+    border: 1px solid var(--panel-border); background: var(--panel); color: var(--text);
+    padding: 8px 16px; border-radius: 999px; cursor: pointer; font-size: .9rem;
+    backdrop-filter: blur(10px); transition: transform .15s, border-color .15s, background .15s;
+  }
+  .chip:hover { transform: translateY(-1px); border-color: var(--accent); }
+  .chip.on { background: var(--accent); border-color: var(--accent); color: #0a0d20; font-weight: 700; }
+  .spacer { flex: 1; }
+  input[type=search], select {
+    background: var(--panel); border: 1px solid var(--panel-border); color: var(--text);
+    padding: 9px 14px; border-radius: 12px; font-size: .9rem; outline: none;
+  }
+  input[type=search]:focus, select:focus { border-color: var(--accent); }
+  select option { background: #12162b; }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 16px; perspective: 1000px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--panel-border); border-radius: 18px;
+    padding: 20px; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    transform-style: preserve-3d; transition: transform .12s ease-out, border-color .2s, box-shadow .2s;
+    position: relative; overflow: hidden; animation: rise .5s both;
+  }
+  .card:hover { border-color: var(--sc); box-shadow: 0 10px 40px -12px var(--sc); }
+  .card::before {
+    content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--sc);
+  }
+  @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+
+  .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+  .company { font-size: 1.15rem; font-weight: 700; }
+  .role { color: var(--muted); margin-top: 4px; font-size: .95rem; line-height: 1.35; }
+  .pill {
+    flex: none; font-size: .72rem; font-weight: 800; text-transform: uppercase; letter-spacing: .08em;
+    padding: 5px 10px; border-radius: 999px; color: #0a0d20; background: var(--sc);
+  }
+  .meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+  .tag { font-size: .78rem; padding: 4px 10px; border-radius: 8px; background: rgba(255,255,255,.07); color: #cdd3f5; }
+  .due { margin-top: 14px; font-size: .9rem; font-weight: 600; color: var(--muted); }
+  .due.soon { color: var(--drafted); }
+  .due.urgent { color: var(--late); }
+  .open { display: inline-block; margin-top: 12px; padding: 7px 14px; border-radius: 10px; font-size: .85rem; font-weight: 700; color: #0a0d20; background: var(--sc); text-decoration: none; }
+  .open:hover { filter: brightness(1.1); }
+  .notes { margin-top: 10px; color: var(--muted); font-size: .85rem; line-height: 1.4; }
+  .empty { color: var(--muted); text-align: center; padding: 60px 0; grid-column: 1 / -1; }
+  footer { margin-top: 40px; color: var(--muted); font-size: .8rem; text-align: center; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .card { animation: none; transition: none; }
+  }
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+<main>
+  <header>
+    <h1>Application Tracker</h1>
+    <p id="sub"></p>
+  </header>
+
+  <section class="stats" id="stats"></section>
+
+  <section class="controls">
+    <div id="chips"></div>
+    <div class="spacer"></div>
+    <input type="search" id="q" placeholder="Search company or role">
+    <select id="sort">
+      <option value="deadline">Sort: deadline</option>
+      <option value="applied">Sort: date applied (newest)</option>
+      <option value="company">Sort: company</option>
+      <option value="status">Sort: status</option>
+    </select>
+  </section>
+
+  <section class="grid" id="grid"></section>
+  <footer id="foot"></footer>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const DATA = __DATA__;
+const GENERATED = "__GENERATED__";
+
+const COLORS = {
+  Applied: "#34d399", Drafted: "#fbbf24", Skipped: "#94a3b8", Inactive: "#f472b6",
+  Interview: "#60a5fa", Offer: "#a78bfa", Rejected: "#fb7185"
+};
+const ORDER = ["Offer", "Interview", "Applied", "Drafted", "Skipped", "Inactive", "Rejected"];
+const FILTERS = ["All", "Applied", "Drafted", "Skipped", "Inactive"];
+const colorOf = s => COLORS[s] || "#7c8cff";
+
+let filter = "All";
+const today = new Date(); today.setHours(0, 0, 0, 0);
+
+function daysLeft(d) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return null;
+  const [y, m, dd] = d.split("-").map(Number);
+  return Math.round((new Date(y, m - 1, dd) - today) / 86400000);
+}
+
+function dueInfo(row) {
+  const n = daysLeft(row.deadline);
+  if (n === null) return { text: "No deadline listed", cls: "" };
+  const closed = ["Applied", "Skipped", "Inactive", "Rejected"].includes(row.status);
+  let text;
+  if (n === 0) text = "Due today";
+  else if (n > 0) text = "Due in " + n + (n === 1 ? " day" : " days");
+  else text = "Deadline passed " + (-n) + (n === -1 ? " day ago" : " days ago");
+  let cls = "";
+  if (!closed && n >= 0 && n <= 1) cls = "urgent";
+  else if (!closed && n >= 0 && n <= 7) cls = "soon";
+  else if (!closed && n < 0) cls = "urgent";
+  return { text: text + "  (" + row.deadline + ")", cls };
+}
+
+function docTags(docs) {
+  if (!docs || docs.toLowerCase() === "none") return [];
+  return docs.split(",").map(s => s.trim()).filter(Boolean);
+}
+
+function countUp(el, to) {
+  const t0 = performance.now(), dur = 700;
+  (function tick(t) {
+    const p = Math.min(1, (t - t0) / dur);
+    el.textContent = Math.round(to * (1 - Math.pow(1 - p, 3)));
+    if (p < 1) requestAnimationFrame(tick);
+  })(t0);
+}
+
+function renderStats() {
+  const count = s => DATA.filter(r => r.status === s).length;
+  const items = [
+    ["Total", DATA.length, "#7c8cff"],
+    ["Applied", count("Applied"), colorOf("Applied")],
+    ["Drafted", count("Drafted"), colorOf("Drafted")],
+    ["Skipped", count("Skipped"), colorOf("Skipped")],
+    ["Inactive", count("Inactive"), colorOf("Inactive")]
+  ];
+  const el = document.getElementById("stats");
+  el.innerHTML = "";
+  for (const [label, n, c] of items) {
+    const d = document.createElement("div");
+    d.className = "stat"; d.style.setProperty("--c", c);
+    d.innerHTML = '<div class="n">0</div><div class="l"></div>';
+    d.querySelector(".l").textContent = label;
+    el.appendChild(d);
+    countUp(d.querySelector(".n"), n);
+  }
+}
+
+function renderChips() {
+  const el = document.getElementById("chips");
+  el.innerHTML = "";
+  for (const f of FILTERS) {
+    const b = document.createElement("button");
+    b.className = "chip" + (f === filter ? " on" : "");
+    b.textContent = f;
+    b.onclick = () => { filter = f; renderChips(); renderGrid(); tweenAccent(f === "All" ? "#7c8cff" : colorOf(f)); };
+    el.appendChild(b);
+  }
+}
+
+function sorted(rows) {
+  const mode = document.getElementById("sort").value;
+  const key = r => daysLeft(r.deadline);
+  const copy = rows.slice();
+  if (mode === "applied") copy.sort((a, b) => {
+    const da = a.applied || "", db = b.applied || "";
+    if (!da && !db) return b.order - a.order;
+    if (!da) return 1;
+    if (!db) return -1;
+    return db.localeCompare(da) || b.order - a.order;
+  });
+  else if (mode === "company") copy.sort((a, b) => a.company.localeCompare(b.company));
+  else if (mode === "status") copy.sort((a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status));
+  else copy.sort((a, b) => {
+    const open = r => ["Drafted", "Applied", "Interview", "Offer"].includes(r.status) ? 0 : 1;
+    if (open(a) !== open(b)) return open(a) - open(b);
+    const ka = key(a), kb = key(b);
+    const fa = ka !== null && ka >= 0 ? 0 : 1, fb = kb !== null && kb >= 0 ? 0 : 1;
+    if (fa !== fb) return fa - fb;
+    if (ka === null && kb === null) return 0;
+    if (ka === null) return 1;
+    if (kb === null) return -1;
+    return fa === 0 ? ka - kb : kb - ka;
+  });
+  return copy;
+}
+
+function renderGrid() {
+  const q = document.getElementById("q").value.trim().toLowerCase();
+  const rows = sorted(DATA.filter(r =>
+    (filter === "All" || r.status === filter) &&
+    (!q || (r.company + " " + r.role + " " + r.notes).toLowerCase().includes(q))));
+  const grid = document.getElementById("grid");
+  grid.innerHTML = "";
+  if (!rows.length) { grid.innerHTML = '<div class="empty">Nothing here yet.</div>'; return; }
+  rows.forEach((r, i) => {
+    const card = document.createElement("article");
+    card.className = "card";
+    card.style.setProperty("--sc", colorOf(r.status));
+    card.style.animationDelay = (i * 40) + "ms";
+    const due = dueInfo(r);
+    const top = document.createElement("div"); top.className = "top";
+    const left = document.createElement("div");
+    const c = document.createElement("div"); c.className = "company"; c.textContent = r.company;
+    const ro = document.createElement("div"); ro.className = "role"; ro.textContent = r.role;
+    left.append(c, ro);
+    const pill = document.createElement("span"); pill.className = "pill"; pill.textContent = r.status;
+    top.append(left, pill);
+    card.appendChild(top);
+    const meta = document.createElement("div"); meta.className = "meta";
+    for (const t of docTags(r.docs)) { const s = document.createElement("span"); s.className = "tag"; s.textContent = t; meta.appendChild(s); }
+    if (r.applied) { const s = document.createElement("span"); s.className = "tag"; s.textContent = "Applied " + r.applied; meta.appendChild(s); }
+    if (meta.children.length) card.appendChild(meta);
+    const d = document.createElement("div"); d.className = "due " + due.cls; d.textContent = due.text;
+    card.appendChild(d);
+    if (r.notes) { const n = document.createElement("div"); n.className = "notes"; n.textContent = r.notes; card.appendChild(n); }
+    if (/^https?:\/\//i.test(r.link)) {
+      const a = document.createElement("a"); a.className = "open"; a.href = r.link; a.target = "_blank"; a.rel = "noopener noreferrer";
+      a.textContent = "Open application"; card.appendChild(a);
+    }
+    // 3D tilt
+    card.addEventListener("mousemove", e => {
+      const b = card.getBoundingClientRect();
+      const x = (e.clientX - b.left) / b.width - 0.5, y = (e.clientY - b.top) / b.height - 0.5;
+      card.style.transform = "rotateY(" + (x * 8) + "deg) rotateX(" + (-y * 8) + "deg) translateZ(4px)";
+    });
+    card.addEventListener("mouseleave", () => { card.style.transform = ""; });
+    grid.appendChild(card);
+  });
+}
+
+document.getElementById("q").addEventListener("input", renderGrid);
+document.getElementById("sort").addEventListener("change", renderGrid);
+document.getElementById("sub").textContent = "Data from TRACKER.md, last built " + GENERATED;
+document.getElementById("foot").textContent = "Run applications/build_tracker.py after editing TRACKER.md to refresh this page.";
+renderStats(); renderChips(); renderGrid();
+
+/* ---------- three.js background (skipped if the CDN is unreachable) ---------- */
+let tweenAccent = () => {};
+(function () {
+  if (typeof THREE === "undefined") return;
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const canvas = document.getElementById("bg");
+  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 100);
+  camera.position.z = 6;
+
+  const accent = new THREE.Color("#7c8cff");
+  const target = new THREE.Color("#7c8cff");
+
+  // particle field
+  const N = 1100, pos = new Float32Array(N * 3);
+  for (let i = 0; i < N; i++) {
+    const r = 5 + Math.random() * 14, th = Math.random() * Math.PI * 2, ph = Math.acos(2 * Math.random() - 1);
+    pos[i * 3] = r * Math.sin(ph) * Math.cos(th);
+    pos[i * 3 + 1] = r * Math.sin(ph) * Math.sin(th);
+    pos[i * 3 + 2] = r * Math.cos(ph) - 4;
+  }
+  const pg = new THREE.BufferGeometry();
+  pg.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  const pm = new THREE.PointsMaterial({ size: 0.045, color: accent, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false });
+  const points = new THREE.Points(pg, pm);
+  scene.add(points);
+
+  // wireframe solids
+  const outerMat = new THREE.MeshBasicMaterial({ color: accent, wireframe: true, transparent: true, opacity: 0.35 });
+  const innerMat = new THREE.MeshBasicMaterial({ color: 0xf0abfc, wireframe: true, transparent: true, opacity: 0.28 });
+  const outer = new THREE.Mesh(new THREE.IcosahedronGeometry(2.1, 1), outerMat);
+  const inner = new THREE.Mesh(new THREE.OctahedronGeometry(1.1, 0), innerMat);
+  const group = new THREE.Group();
+  group.add(outer, inner);
+  scene.add(group);
+
+  function layout() {
+    const w = window.innerWidth, h = window.innerHeight;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h; camera.updateProjectionMatrix();
+    group.position.set(w > 900 ? 4.4 : 0, w > 900 ? 0.4 : 2.6, -1);
+    group.scale.setScalar(w > 900 ? 1 : 0.7);
+  }
+  layout();
+  window.addEventListener("resize", layout);
+
+  let mx = 0, my = 0;
+  window.addEventListener("pointermove", e => {
+    mx = (e.clientX / window.innerWidth - 0.5) * 2;
+    my = (e.clientY / window.innerHeight - 0.5) * 2;
+  });
+
+  tweenAccent = hex => target.set(hex);
+
+  const clock = new THREE.Clock();
+  function frame() {
+    const t = clock.getElapsedTime();
+    accent.lerp(target, 0.06);
+    pm.color.copy(accent); outerMat.color.copy(accent);
+    if (!reduce) {
+      outer.rotation.x = t * 0.18; outer.rotation.y = t * 0.24;
+      inner.rotation.x = -t * 0.3; inner.rotation.y = -t * 0.2;
+      points.rotation.y = t * 0.012;
+      points.rotation.x = Math.sin(t * 0.1) * 0.05;
+    }
+    camera.position.x += (mx * 0.5 - camera.position.x) * 0.04;
+    camera.position.y += (-my * 0.35 - camera.position.y) * 0.04;
+    camera.lookAt(0, 0, 0);
+    renderer.render(scene, camera);
+    if (!document.hidden) requestAnimationFrame(frame);
+  }
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { clock.getDelta(); requestAnimationFrame(frame); } });
+  frame();
+})();
+</script>
+</body>
+</html>

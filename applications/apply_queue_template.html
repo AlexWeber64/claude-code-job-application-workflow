@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Apply Queue</title>
+<style>
+  :root {
+    --bg: #f6f7fb; --card: #ffffff; --border: #dde1ee; --text: #1b2033; --muted: #66708f;
+    --accent: #3b4fd8; --accent-text: #ffffff; --soon: #d97706; --late: #dc2626; --ok: #059669;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0e1220; --card: #171c30; --border: #2a3150; --text: #e8ebfa; --muted: #8e98bd;
+      --accent: #7c8cff; --accent-text: #0e1220; --soon: #fbbf24; --late: #fb7185; --ok: #34d399;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 32px 16px 80px; }
+  h1 { margin: 0; font-size: 1.9rem; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); margin: 4px 0 20px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+  .controls button {
+    border: 1px solid var(--border); background: var(--card); color: var(--text);
+    padding: 6px 14px; border-radius: 999px; cursor: pointer; font: inherit;
+  }
+  .controls button.on { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  h2 { font-size: 1rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 28px 0 10px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; margin-bottom: 12px; }
+  .card.done { opacity: .5; }
+  .showdone { margin-top: 24px; }
+  .top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; align-items: baseline; }
+  .co { font-weight: 700; font-size: 1.1rem; }
+  .role { color: var(--muted); }
+  .due { font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 600; }
+  .due.soon { color: var(--soon); } .due.late { color: var(--late); }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 8px; }
+  a.btn, button.btn {
+    display: inline-block; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border);
+    background: transparent; color: var(--text); text-decoration: none; font: inherit; cursor: pointer;
+  }
+  a.btn:hover, button.btn:hover { border-color: var(--accent); }
+  a.btn.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 600; }
+  .missing { color: var(--muted); font-size: .9rem; align-self: center; }
+  details summary { cursor: pointer; color: var(--muted); font-size: .9rem; }
+  details p { margin: 6px 0 0; font-size: .92rem; }
+  label.chk { display: inline-flex; gap: 6px; align-items: center; color: var(--muted); font-size: .88rem; margin-top: 8px; }
+  .empty { color: var(--muted); padding: 24px 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Apply Queue</h1>
+  <p class="sub"><span id="count"></span> &middot; built __GENERATED__ &middot; local file, not deployed</p>
+  <div class="controls" id="controls"></div>
+  <div id="list"></div>
+</main>
+<script>
+const DATA = __DATA__;
+const KEY = "applyQueueTicks";
+let ticks = {};
+try { ticks = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) {}
+let filter = "all";
+let showDone = false;
+
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const today = new Date(); today.setHours(0, 0, 0, 0);
+const parse = d => /^\d{4}-\d{2}-\d{2}$/.test(d) ? new Date(d + "T00:00:00") : null;
+const daysLeft = d => { const p = parse(d); return p ? Math.round((p - today) / 864e5) : null; };
+
+const linkOk = u => /^https?:\/\//i.test(u);
+
+function card(x) {
+  const left = daysLeft(x.deadline);
+  let dueTxt = x.deadline || "no deadline", cls = "";
+  if (left !== null) {
+    if (left < 0) { dueTxt += ` (${-left}d past)`; cls = "late"; }
+    else if (left === 0) { dueTxt += " (today)"; cls = "soon"; }
+    else { dueTxt += ` (${left}d left)`; cls = left <= 14 ? "soon" : ""; }
+  }
+  const btns = [];
+  if (linkOk(x.apply)) btns.push(`<a class="btn primary" href="${esc(x.apply)}" target="_blank" rel="noopener">Apply (employer site)</a>`);
+  else if (x.mail) btns.push(`<a class="btn primary" href="${esc(x.mail)}">Apply by email</a>`);
+  else btns.push(`<span class="missing">No apply link: see notes</span>`);
+  if (linkOk(x.handshake)) btns.push(`<a class="btn" href="${esc(x.handshake)}" target="_blank" rel="noopener">Handshake listing</a>`);
+  for (const f of x.files) {
+    if (f.pdf) btns.push(`<a class="btn" href="${esc(f.pdf)}" target="_blank">${esc(f.kind)} PDF</a>`);
+    else btns.push(`<span class="missing">${esc(f.kind)} PDF not built</span>`);
+  }
+  if (x.jd) btns.push(`<a class="btn" href="${esc(x.jd)}" target="_blank">Job text</a>`);
+  const id = x.folder || x.company + x.role;
+  return `<div class="card${ticks[id] ? " done" : ""}">
+    <div class="top"><div><span class="co">${esc(x.company)}</span> <span class="role">${esc(x.role)}</span></div>
+    <div class="due ${cls}">${esc(dueTxt)}</div></div>
+    <div class="actions">${btns.join("")}</div>
+    <details><summary>Notes</summary><p>${esc(x.notes)}</p></details>
+    <label class="chk"><input type="checkbox" data-id="${esc(id)}" ${ticks[id] ? "checked" : ""}> I submitted this (hides it here; tell Claude so the tracker is updated)</label>
+  </div>`;
+}
+
+function section(title, rows) {
+  return rows.length ? `<h2>${title} (${rows.length})</h2>` + rows.map(card).join("") : "";
+}
+
+function render() {
+  const isDone = x => !!ticks[x.folder || x.company + x.role];
+  const doneCount = DATA.filter(isDone).length;
+  const all = DATA.filter(x => (showDone || !isDone(x)) && (filter === "all" ? true : filter === "letter" ? x.files.some(f => f.kind === "Cover letter") : !x.hold));
+  const key = x => { const p = parse(x.deadline); return p ? p.getTime() : Infinity; };
+  const sorted = all.slice().sort((a, b) => key(a) - key(b));
+  const open = sorted.filter(x => { const l = daysLeft(x.deadline); return !x.hold && (l === null || l >= 0); });
+  const hold = sorted.filter(x => x.hold);
+  const past = sorted.filter(x => { const l = daysLeft(x.deadline); return !x.hold && l !== null && l < 0; });
+  document.getElementById("list").innerHTML =
+    section("Open, soonest deadline first", open) + section("On hold", hold) + section("Past the listed deadline (may still be open)", past)
+    || '<p class="empty">Nothing left to apply to.</p>';
+  document.getElementById("list").innerHTML += doneCount
+    ? `<button class="btn showdone" id="toggleDone">${showDone ? "Hide" : "Show"} ${doneCount} marked submitted</button>` : "";
+  const tg = document.getElementById("toggleDone");
+  if (tg) tg.onclick = () => { showDone = !showDone; render(); };
+  document.getElementById("count").textContent = `${DATA.length - doneCount} left to apply to, ${doneCount} ticked as submitted`;
+  document.querySelectorAll("input[data-id]").forEach(el => el.addEventListener("change", () => {
+    ticks[el.dataset.id] = el.checked;
+    try { localStorage.setItem(KEY, JSON.stringify(ticks)); } catch (e) {}
+    render();
+  }));
+}
+
+const filters = [["all", "All"], ["letter", "Has a cover letter"], ["nohold", "Hide on hold"]];
+const ctl = document.getElementById("controls");
+filters.forEach(([k, label]) => {
+  const b = document.createElement("button");
+  b.textContent = label; b.className = k === filter ? "on" : "";
+  b.onclick = () => { filter = k; ctl.querySelectorAll("button").forEach(x => x.className = ""); b.className = "on"; render(); };
+  ctl.appendChild(b);
+});
+render();
+</script>
+</body>
+</html>
